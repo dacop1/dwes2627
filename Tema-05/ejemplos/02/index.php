@@ -1,19 +1,8 @@
 <?php
 
 /*
-    Ejemplo: conexión mysqli estilo procedural
-    Base de Datos: dwes_tienda
-    Usuario: user_dwes_tienda
-    Contraseña: 123456
-    Obtener todos los productos de la tabla productos
-*/
-
-/*
-    Parámetros de conexión:
-    1. Servidor: localhost
-    2. Usuario:  user_dwes_tienda
-    3. Contraseña: 123456
-    4. Base de datos: dwes_tienda
+    Ejemplo: uso de la clase mysqli_result
+    Descripcón: Permite mostrar el resultado de una consulta de la base de datos 
 */
 
 declare(strict_types=1);
