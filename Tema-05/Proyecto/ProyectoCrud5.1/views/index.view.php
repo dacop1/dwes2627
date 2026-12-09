@@ -3,21 +3,22 @@
 
 <head>
     <?php require_once __DIR__ . '/layouts/head.layout.php'; ?>
-    <title>Tabla de Productos - clase conexion y clase producto</title>
+    <title>Tabla de Productos - clase mysqli</title>
 </head>
 
 <body>
     <div class="container mt-3">
-        <!-- cabecera del documento -->
+
+        <!-- cabecera de la aplicación -->
         <?php require_once __DIR__ . '/partials/header.partial.php'; ?>
 
-        <!-- mensajes de error, sólo si existe mensaje error -->
+        <!-- mensajes de error, solo si existe mensaje error -->
         <?php require_once __DIR__ . '/partials/error.partial.php'; ?>
 
-        <!-- mensajes de notificación, sólo si existe -->
+        <!-- mensajes de notificación, solo si existe -->
         <?php require_once __DIR__ . '/partials/notify.partial.php'; ?>
 
-        <!-- menu -->
+        <!-- menú principal de la aplicación -->
         <?php require_once __DIR__ . '/partials/menu.partial.php'; ?>
 
         <main>
@@ -42,9 +43,9 @@
                         <?php while ($producto = $productos->fetch_object()): ?>
                             <tr>
                                 <th scope="row" class="text-end"><?= $producto->id ?></th>
-                                <td><?= $producto->nombre ?></td>
-                                <td><?= $producto->descripcion ?></td>
-                                <td><?= $producto->categoria ?></td>
+                                <td><?= htmlspecialchars($producto->nombre) ?></td>
+                                <td><?= htmlspecialchars($producto->descripcion) ?></td>
+                                <td><?= htmlspecialchars($producto->categoria) ?></td>
                                 <td class="text-end"><?= $producto->stock ?></td>
                                 <td class="text-end"><?= number_format($producto->precio, 2, ',', '.') ?> €</td>
                                 <td>
@@ -53,7 +54,7 @@
                                     <!-- editar -->
                                     <a href="edit.php?id=<?= $producto->id ?>" class="btn-outline theme-primary" title="Editar"><i class="bi bi-pencil-square"></i></a>
                                     <!-- eliminar -->
-                                    <a href="delete.php?id=<?= $producto->id ?>" class="btn-outline theme-danger" title="Eliminar"><i class="bi bi-trash"></i></a>
+                                    <a href="delete.php?id=<?= $producto->id ?>" class="btn-outline theme-danger" title="Eliminar" onclick="return confirm('¿Confirmar eliminación del producto?')"><i class="bi bi-trash"></i></a>
                                     <!-- ver -->
                                     <a href="show.php?id=<?= $producto->id ?>" class="btn-outline theme-warning" title="Mostrar"><i class="bi bi-eye"></i></a>
                                     </div>
@@ -64,14 +65,17 @@
                     <tfoot>
                         <tr>
                             <td>Total</td>
-                            <td colspan="9"><?= $productos->num_rows ?></td>
+                            <td colspan="6"><?= $productos->num_rows ?></td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
         </main>
 
+        <!-- pie de página de la aplicación -->
         <?php require_once __DIR__ . '/partials/footer.partial.php'; ?>
+
+        <!-- js bootstrap básico 6.0 -->
         <?php require_once __DIR__ . '/layouts/js_bootstrap.php'; ?>
 
     </div>

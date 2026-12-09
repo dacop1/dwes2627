@@ -9,30 +9,34 @@
 <body>
     <div class="container mt-3">
 
+        <!-- cabecera de la aplicación -->
         <?php require_once __DIR__ . '/partials/header.partial.php'; ?>
+
+        <!-- menú principal de la aplicación -->
+        <?php require_once __DIR__ . '/partials/menu.partial.php'; ?>
 
         <main>
             <div class="content">
-                <legend>Formulario Nuevo Producto</legend>
+                <legend>Formulario Edición de Producto</legend>
 
-                <form action="create.php" method="post">
+                <form action="update.php?id=<?= $producto->id ?>" method="post">
                     <!-- nombre -->
                     <div class="mb-3">
                         <label for="nombre" class="form-label">Nombre:</label>
-                        <input type="text" class="form-control" id="nombre" name="nombre" required>
+                        <input type="text" class="form-control" id="nombre" name="nombre" value="<?= htmlspecialchars($producto->nombre) ?>" required>
                     </div>
                     <!-- descripción -->
                     <div class="mb-3">
                         <label for="descripcion" class="form-label">Descripción:</label>
-                        <input type="date" class="form-control" id="descripcion" name="nombre" required>
+                        <input type="text" class="form-control" id="descripcion" name="descripcion" value="<?= htmlspecialchars($producto->descripcion) ?>" required>
                     </div>
                     <!-- Categoria -->
-                    <!-- Genera dinámicamente el select de categorías a partir del array $categorias -->
+                    <!-- Genera dinámicamente el combobox de categorías a partir del array $categorias -->
                     <div class="mb-3">
                         <label for="categoria" class="form-label">Categoría:</label>
                         <button class="form-control combobox-toggle" type="button"
                             data-bs-toggle="combobox"
-                            data-bs-name="categoria"
+                            data-bs-name="categoria_id"
                             data-bs-placeholder="Seleccione Categoría …">
                             <span class="combobox-value">Seleccione Categoría ...</span>
                             <svg class="combobox-caret" width="10" height="16" viewBox="0 0 10 16" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -41,32 +45,35 @@
                         </button>
                         <div class="menu">
                             <?php foreach ($categorias as $categoria) : ?>
-                                <button class="menu-item" type="button" data-bs-value="<?= $categoria['id'] ?>"><?= $categoria['categoria'] ?></button>
+                                <button class="menu-item <?= ($producto->categoria_id == $categoria['id']) ? 'selected' : null ?>" type="button" data-bs-value="<?= $categoria['id'] ?>"><?= htmlspecialchars($categoria['categoria']) ?></button>
                             <?php endforeach; ?>
                         </div>
                     </div>
                     <!-- stock -->
                     <div class="mb-3">
                         <label for="stock" class="form-label">Stock:</label>
-                        <input type="number" min="0" step="1" class="form-control" id="stock" name="stock" required>
-                    </div>     
+                        <input type="number" min="0" step="1" class="form-control" id="stock" name="stock" value="<?= $producto->stock ?>" required>
+                    </div>
                     <!-- precio -->
                     <div class="mb-3">
                         <label for="precio" class="form-label">Precio:</label>
-                        <input type="number" min="0" step="0.01" class="form-control" id="precio" name="precio" required>
+                        <input type="number" min="0" step="0.01" class="form-control" id="precio" name="precio" value="<?= $producto->precio ?>" required>
                     </div>
                     <br>
                     <div class="btn-group" role="group">
                         <a class="btn-solid theme-danger" href="index.php" role="button">Cancelar</a>
-                        <button type="reset" class="btn-solid theme-warning">Borrar</button>
-                        <button type="submit" class="btn-solid theme-primary">Crear Producto</button>
+                        <button type="submit" class="btn-solid theme-primary">Actualizar Producto</button>
                     </div>
                 </form>
             </div>
         </main>
 
+        <!-- pie de página de la aplicación -->
         <?php require_once __DIR__ . '/partials/footer.partial.php'; ?>
+
+        <!-- js bootstrap básico 6.0 -->
         <?php require_once __DIR__ . '/layouts/js_bootstrap.php'; ?>
+
     </div>
 </body>
 
