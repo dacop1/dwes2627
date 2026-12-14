@@ -1,34 +1,44 @@
 <?php
 
-/*
-    Controlador: update.php
-    Descripción: acutaliza los detalles de un producto
-    Parámetros en URL (método GET):
-        - id - producto que quiero actualizar
-*/
+/**
+ * Controlador: update.php
+ * 
+ * Procesa el formulario de edición de producto (POST desde edit.php).
+ * Recibe ID por GET (action="update.php?id=5") y datos por POST.
+ * Flujo:
+ * 1. Obtiene ID desde $_GET
+ * 2. Recoge datos del $_POST
+ * 3. Crea objeto Producto con nuevos datos
+ * 4. Actualiza en BD vía modelo (updateProducto)
+ * 5. Recarga listado y muestra vista index
+ * 
+ * NOTA: Falta validación de datos y manejo de errores (try-catch)
+ */
 
 declare(strict_types=1);
 
-// Carga configuración de la BD, la clase Conexion y el modelo Producto
+// --- CARGA DE DEPENDENCIAS ---
 require_once 'config/configDB.php';
 require_once 'class/Conexion.php';
 require_once 'class/Producto.php';
 require_once 'models/ProductoModel.php';
 
-// Obtengo el id del producto
+// --- OBTENER ID DESDE URL (GET) ---
+// Viene en action="update.php?id=5" del formulario en edit.view.php
 $id = $_GET['id'] ?? null; 
 
-// Recoger datos del formulario
+// --- RECOGER DATOS DEL FORMULARIO (POST) ---
 $nombre = $_POST['nombre'] ?? null;
 $descripcion = $_POST['descripcion'] ?? null;
 $precio = $_POST['precio'] ?? null;
 $stock = $_POST['stock'] ?? null;
 $categoria_id = $_POST['categoria_id'] ?? null;
 
-// Validamos los detalles del formulario
+// TODO: Validar y sanitizar datos (campos obligatorios, tipos, rangos)
 
-// Creo un objeto de la clase producto a partir de los detalles del formulario
-$producto = new Producto (
+// --- CREAR ENTIDAD CON NUEVOS DATOS ---
+// id = null (no se actualiza el ID, se usa el $id del WHERE)
+$producto = new Producto(
     null,
     $nombre,
     $descripcion,
@@ -37,14 +47,15 @@ $producto = new Producto (
     $categoria_id
 );
 
-// Crear conexión
+// --- CONEXIÓN Y MODELO ---
 $db = new Conexion();
-
-// Cargar el modelo
 $productoModel = new ProductoModel($db->getConexion());
 
-// Acutalizo el producto
+// --- ACTUALIZAR EN BD ---
+// updateProducto(Producto $producto, int $id) -> bool
+// Usa $id para el WHERE, no $producto->id
 $producto = $productoModel->updateProducto($producto, $id);
 
-// Carga de la vista 
+// --- RECARGAR LISTADO Y MOSTRAR INDEX ---
+$productos = $productoModel->obtenerProductos();
 require_once __DIR__ . '/views/index.view.php';

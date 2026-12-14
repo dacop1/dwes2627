@@ -1,31 +1,37 @@
 <?php
 
-/*
-    Controlador: edit.php
-    Descripción: Muestra un formulario con los detalles del producto seleccionado
-    Parámetros en URL (método GET):
-        - id - producto que quiero editar
-*/
+/**
+ * Controlador: edit.php
+ * 
+ * Muestra el formulario pre-relleno con datos del producto a editar (GET).
+ * Recibe el ID por query string: edit.php?id=5
+ * Flujo:
+ * 1. Obtiene ID desde $_GET
+ * 2. Conecta a BD y busca producto por ID
+ * 3. Renderiza vista edit.view.php con $producto (objeto) y $id
+ */
 
 declare(strict_types=1);
 
-// Carga configuración de la BD, la clase Conexion y el modelo Producto
+// --- CARGA DE DEPENDENCIAS ---
 require_once 'config/configDB.php';
 require_once 'class/Conexion.php';
 require_once 'class/Producto.php';
 require_once 'models/ProductoModel.php';
 
-// Obtengo el id del producto
+// --- OBTENER ID DESDE URL (GET) ---
+// $_GET['id'] viene de enlace en index.view.php: <a href="edit.php?id=<?= $producto->id ?>">
 $id = $_GET['id'] ?? null; 
 
-// Crear conexión
+// --- CONEXIÓN Y MODELO ---
 $db = new Conexion();
-
-// Cargar el modelo
 $productoModel = new ProductoModel($db->getConexion());
 
-// Obtener objeto del producto a editar
+// --- BUSCAR PRODUCTO POR ID ---
+// readProducto devuelve objeto Producto mapeado desde BD (o null si no existe)
 $producto = $productoModel->readProducto($id);
 
-// Carga de la vista 
+// --- RENDERIZAR VISTA EDICIÓN ---
+// La vista usa $producto->propiedad para rellenar value="" de cada input
+// y $id para el action del form: update.php?id=5
 require_once __DIR__ . '/views/edit.view.php';

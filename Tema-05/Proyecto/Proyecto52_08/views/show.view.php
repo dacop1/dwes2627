@@ -3,7 +3,7 @@
 
 <head>
     <?php require_once __DIR__ . '/layouts/head.layout.php'; ?>
-    <title>Proyecto 5.1 - Productos - clase mysqli</title>
+    <title>Detalles del Producto - DWES Tema 5</title>
 </head>
 
 <body>
@@ -15,23 +15,31 @@
             <div class="content">
                 <legend>Detalles del Producto</legend>
 
+                <!-- 
+                    Vista de solo lectura (inputs disabled)
+                    Recibe $producto (objeto con datos) y $categorias (array para buscar nombre categoría)
+                    El formulario no envía datos (solo botón Volver)
+                -->
                 <form>
-                    <!-- id -->
+                    <!-- ID (solo lectura) -->
                     <div class="mb-3">
                         <label for="id" class="form-label">Id:</label>
                         <input type="text" class="form-control" id="id" value="<?= $producto->id ?>" disabled>
                     </div>
-                    <!-- nombre -->
+
+                    <!-- Nombre -->
                     <div class="mb-3">
                         <label for="nombre" class="form-label">Nombre:</label>
-                        <input type="text" class="form-control" id="nombre" value="<?= $producto->nombre ?>" disabled>
+                        <input type="text" class="form-control" id="nombre" value="<?= htmlspecialchars($producto->nombre) ?>" disabled>
                     </div>
-                    <!-- descripción -->
+
+                    <!-- Descripción -->
                     <div class="mb-3">
                         <label for="descripcion" class="form-label">Descripción:</label>
-                        <input type="text" class="form-control" id="descripcion" value="<?= $producto->descripcion ?>" disabled>
+                        <input type="text" class="form-control" id="descripcion" value="<?= htmlspecialchars($producto->descripcion) ?>" disabled>
                     </div>
-                    <!-- categoria -->
+
+                    <!-- Categoría: buscar nombre en array $categorias usando categoria_id -->
                     <div class="mb-3">
                         <label for="categoria" class="form-label">Categoría:</label>
                         <?php
@@ -43,18 +51,21 @@
                             }
                         }
                         ?>
-                        <input type="text" class="form-control" id="categoria" value="<?= $nombreCategoria ?>" disabled>
+                        <input type="text" class="form-control" id="categoria" value="<?= htmlspecialchars($nombreCategoria) ?>" disabled>
                     </div>
-                    <!-- stock -->
+
+                    <!-- Stock -->
                     <div class="mb-3">
                         <label for="stock" class="form-label">Stock:</label>
                         <input type="number" class="form-control" id="stock" value="<?= $producto->stock ?>" disabled>
                     </div>
-                    <!-- precio -->
+
+                    <!-- Precio -->
                     <div class="mb-3">
                         <label for="precio" class="form-label">Precio:</label>
                         <input type="number" class="form-control" id="precio" value="<?= $producto->precio ?>" disabled>
                     </div>
+
                     <br>
                     <div class="btn-group" role="group">
                         <a class="btn-solid theme-primary" href="index.php" role="button">Volver</a>

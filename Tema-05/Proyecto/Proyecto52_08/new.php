@@ -1,34 +1,36 @@
 <?php
 
-/*
-    Controlador: new.php
-    Descripción: Muestra formulario en blanco para añadir nuevo producto
-*/
+/**
+ * Controlador: new.php
+ * 
+ * Muestra el formulario en blanco para crear un nuevo producto (GET).
+ * Flujo:
+ * 1. Carga dependencias
+ * 2. Conecta a BD y obtiene lista de categorías (para el <select>)
+ * 3. Crea objeto Producto vacío (valores null)
+ * 4. Renderiza vista new.view.php con $categorias y $producto
+ */
 
 declare(strict_types=1);
 
-// Carga configuración de la BD, la clase Conexion y el modelo Producto
+// --- CARGA DE DEPENDENCIAS ---
 require_once 'config/configDB.php';
 require_once 'class/Conexion.php';
 require_once 'class/Producto.php';
 require_once 'models/ProductoModel.php';
 
-// Crear conexión
+// --- CONEXIÓN Y MODELO ---
 $db = new Conexion();
-
-// Cargar el modelo
-
-// Crear un objeto de la clase Producto
-// Se le pasa la conexión.
 $productoModel = new ProductoModel($db->getConexion());
 
-// Necesito acceder al fichero de categorías 
-// Generar lista desplegable dinámica a partir de dicho array
+// --- OBTENER CATEGORÍAS PARA EL SELECT ---
+// Necesario para poblar dinámicamente el <select> de categoría en el formulario
 $categorias = $productoModel->obtenerCategorias();
 
-// Creo un objeto de la clase Producto inicializado a null
+// --- CREAR OBJETO PRODUCTO VACÍO ---
+// Todos los campos a null -> formulario limpio sin valores previos
 $producto = new Producto();
 
-
-// Carga de la vista 
+// --- RENDERIZAR VISTA FORMULARIO ---
+// La vista usa $categorias (array) para el <select> y $producto (objeto) para values
 require_once __DIR__ . '/views/new.view.php';
