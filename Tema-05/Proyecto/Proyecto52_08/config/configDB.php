@@ -1,22 +1,21 @@
 <?php
 
-/**
- * Archivo de configuración de la base de datos
- * 
- * Define las constantes necesarias para establecer la conexión con MySQL/MariaDB.
- * Estas constantes son utilizadas por la clase Conexion para conectarse a la BD.
- */
+/*
+    Fichero: config/configDB.php
+    Descripción: Define las constantes de conexión a la base de datos MySQL
+*/
 
-// Servidor donde se encuentra la base de datos (localhost = misma máquina)
+// Servidor de la base de datos
 define('DB_HOST', 'localhost');
-
-// Nombre de la base de datos a utilizar
-define('DB_NAME', 'dwes_tienda');
-
-// Usuario de la base de datos (root por defecto en XAMPP)
-define('DB_USER', 'root');
-
-// Contraseña del usuario (vacía por defecto en XAMPP)
-define('DB_PASS', '');
+// Nombre de la base de datos
+define('DB_NAME', 'dwes_tienda_pdo');
+// Usuario de la base de datos
+define('DB_USER', 'user_dwes_pdo');
+// Contraseña del usuario
+define('DB_PASS', '123456');
+// Codificación de caracteres
+define('DB_CHARSET', 'utf8mb4');
+// Puerto de conexión (opcional, por defecto es 3306)
+define('DB_PORT', 3306);
 
 ?>

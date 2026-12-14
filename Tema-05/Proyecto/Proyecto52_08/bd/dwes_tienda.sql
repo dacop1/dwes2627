@@ -1,4 +1,4 @@
--- Active: 1789981276154@@127.0.0.1@3306
+-- Active: 1789981276154@@127.0.0.1@3306@dwes_tienda
 DROP DATABASE IF EXISTS dwes_tienda_pdo;
 CREATE DATABASE IF NOT EXISTS dwes_tienda_pdo
     CHARACTER SET utf8mb4

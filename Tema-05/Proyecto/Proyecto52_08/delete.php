@@ -1,61 +1,54 @@
 <?php
 
-/**
- * Controlador: delete.php
- * 
- * Elimina un producto por ID (GET desde botón eliminar en index.view.php).
- * Incluye manejo de errores con try-catch-finally y validación de ID.
- * Flujo:
- * 1. Valida y obtiene ID desde $_GET
- * 2. Elimina producto vía modelo
- * 3. Muestra mensaje éxito/error
- * 4. Recarga listado y muestra index
- * 5. finally: cierra conexión siempre
- */
+/*
+    Controlador: delete.php
+    Descripción: Elimina un producto de la BD y muestra el listado actualizado
+    Parámetros en URL (método GET):
+        - id - producto que quiero eliminar
+*/
 
+// Activa el tipado estricto
 declare(strict_types=1);
 
-// --- CARGA DE DEPENDENCIAS ---
+// Incluye la configuración de la base de datos
 require_once 'config/configDB.php';
+// Incluye la clase de conexión a la base de datos
 require_once 'class/Conexion.php';
+// Incluye la entidad Producto
 require_once 'class/Producto.php';
+// Incluye el modelo de acceso a datos de productos
 require_once 'models/ProductoModel.php';
 
+// Recoge el id del producto enviado por GET y lo convierte a int
+$id = (int) ($_GET['id'] ?? 0);
+
 try {
-    // --- VALIDAR Y OBTENER ID (GET) ---
-    // Casting a int para sanitizar: "5" -> 5, "abc" -> 0
-    $id = isset($_GET['id']) ? (int) $_GET['id'] : null;
-
-    // Validación básica: ID debe ser > 0
-    if (!$id) {
-        throw new Exception('Id de producto no válido');
-    }
-
-    // --- CONEXIÓN Y MODELO ---
+    // Instancia la clase Conexion y abre la conexión con MySQL
     $db = new Conexion();
+
+    // Instancia el modelo inyectándole el objeto PDO de la conexión
     $productoModel = new ProductoModel($db->getConexion());
 
-    // --- ELIMINAR PRODUCTO ---
-    // deleteProducto devuelve bool
+    // Elimina el producto y define el mensaje de notificación o de error según el resultado
     if ($productoModel->deleteProducto($id)) {
         $notify = 'Producto eliminado correctamente';
     } else {
-        $error = 'Error al eliminar el producto';
+        $error = 'No se ha encontrado el producto a eliminar';
     }
 
-    // --- RECARGAR LISTADO ACTUALIZADO ---
+    // Obtiene de nuevo la lista actualizada de productos para mostrarla en la tabla
     $productos = $productoModel->obtenerProductos();
 
-    // --- MOSTRAR INDEX CON MENSAJE ---
+    // Carga la vista principal con el listado y el mensaje resultante
     require_once __DIR__ . '/views/index.view.php';
 
 } catch (Exception $e) {
-    // Captura cualquier excepción (validación, BD, etc.)
-    // Muestra vista de error genérica (error.view.php)
+    // Si ocurre un error en la conexión o en el modelo, desvía a la vista de error
     require_once __DIR__ . '/views/error.view.php';
+
 } finally {
-    // SIEMPRE se ejecuta: cerrar conexión aunque haya error
+    // Cierra la conexión solo si llegó a establecerse correctamente
     if (isset($db)) {
-        $db->cerrarConexion();
+        $db = null;
     }
 }

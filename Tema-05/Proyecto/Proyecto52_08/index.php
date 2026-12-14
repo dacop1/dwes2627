@@ -1,47 +1,41 @@
 <?php
 
-/**
- * Controlador Principal: index.php
- * 
- * Punto de entrada de la aplicación. Muestra el listado completo de productos.
- * Flujo:
- * 1. Carga dependencias (config, clases, modelo)
- * 2. Establece conexión a BD
- * 3. Obtiene todos los productos vía modelo
- * 4. Carga la vista (index.view.php) que renderiza la tabla HTML
- * 5. Cierra conexión
- */
+/*
+    Controlador: index.php
+    Descripción: Obtiene el listado completo de productos y carga la vista principal
+*/
 
+// Activa el tipado estricto
 declare(strict_types=1);
 
-// --- CARGA DE DEPENDENCIAS ---
-// Configuración de BD (constantes DB_HOST, DB_NAME, etc.)
+// Incluye la configuración de la base de datos
 require_once 'config/configDB.php';
-// Clase para gestionar conexión mysqli
+// Incluye la clase de conexión a la base de datos
 require_once 'class/Conexion.php';
-// Entidad Producto (clase simple con propiedades públicas)
+// Incluye la entidad Producto
 require_once 'class/Producto.php';
-// Modelo con lógica SQL (CRUD, ordenación, filtrado)
+// Incluye el modelo de acceso a datos de productos
 require_once 'models/ProductoModel.php';
+try {
+    // Instancia la clase Conexion y abre la conexión con MySQL
+    $db = new Conexion();
 
-// --- CONEXIÓN A BASE DE DATOS ---
-// Instancia Conexion -> en su constructor conecta a MySQL
-$db = new Conexion();
+    // Instancia el modelo inyectándole el objeto PDO de la conexión
+    $productoModel = new ProductoModel($db->getConexion());
 
-// --- INICIALIZAR MODELO ---
-// Inyección de dependencias: pasamos la conexión mysqli al modelo
-// El modelo NO crea la conexión, la recibe (principio DIP)
-$productoModel = new ProductoModel($db->getConexion());
+    // Obtiene el PDOStatement con todos los productos y su categoría
+    $productos = $productoModel->obtenerProductos();
 
-// --- OBTENER DATOS ---
-// Llama al modelo para traer todos los productos con JOIN a categorías
-// Devuelve un objeto mysqli_result (iterable en la vista)
-$productos = $productoModel->obtenerProductos();
+    // Carga la vista principal que muestra la tabla de productos
+    require_once __DIR__ . '/views/index.view.php';
 
-// --- RENDERIZAR VISTA ---
-// La vista recibe $productos (mysqli_result) y lo itera con fetch_object()
-require_once __DIR__ . '/views/index.view.php';
+} catch (Exception $e) {
+    // Si ocurre un error en la conexión o en el modelo, desvía a la vista de error
+    require_once __DIR__ . '/views/error.view.php';
 
-// --- LIMPIEZA ---
-// Cerrar conexión explícitamente (buena práctica, aunque PHP lo hace al finalizar)
-$db->cerrarConexion();
+} finally {
+    // Cierra la conexión solo si llegó a establecerse correctamente
+    if (isset($db)) {
+        $db = null;
+    }
+}

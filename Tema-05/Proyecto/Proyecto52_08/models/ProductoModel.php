@@ -1,69 +1,60 @@
 <?php
 
+// Activa el tipado estricto
 declare(strict_types=1);
 
-/**
- * Clase ProductoModel - Capa de acceso a datos (Data Access Layer / Repository)
- * 
- * Encapsula toda la lógica SQL para operaciones CRUD sobre la tabla 'productos'.
- * Utiliza inyección de dependencias: recibe la conexión mysqli en el constructor.
- * Todas las consultas usan sentencias preparadas (prepared statements) para
- * prevenir inyección SQL y mejorar rendimiento.
- * 
- * Manejo de errores: captura mysqli_sql_exception y relanza como Exception genérica
- * con mensaje amigable, preservando la excepción original para debugging.
- */
-
+/*
+    Clase: ProductoModel
+    Descripción: Modelo que gestiona las operaciones CRUD sobre la tabla productos
+*/
 class ProductoModel
 {
-    // Conexión a BD inyectada (no la crea, la recibe)
-    private mysqli $conexion;
+    // Manejador de la conexión a la base de datos
+    private PDO $conexion;
 
-    /**
-     * Constructor: inyección de dependencias de la conexión mysqli.
-     * 
-     * @param mysqli $conexion Objeto de conexión ya establecido (desde clase Conexion)
-     */
-    public function __construct(mysqli $conexion)
+    public function __construct(PDO $conexion)
     {
+        // Almacena la conexión recibida en la propiedad privada
         $this->conexion = $conexion;
     }
 
-    // ============================================================
-    // MÉTODOS DE LECTURA (SELECT)
-    // ============================================================
-
-    /**
-     * Obtiene todos los productos con su categoría (JOIN).
-     * 
-     * Realiza un INNER JOIN entre 'productos' y 'categorias' para mostrar
-     * el nombre de la categoría en lugar del ID. Ordena por ID ascendente.
-     * 
-     * @return mysqli_result Objeto resultado con filas: id, nombre, descripcion, categoria, stock, precio
-     * @throws Exception Si hay error en la consulta SQL
-     */
-    public function obtenerProductos(): mysqli_result
+    public function obtenerProductos(): PDOStatement
     {
         try {
-            $sql = '
-                SELECT
+
+            // Consulta SQL para obtener todos los productos con su categoría asociada, así como las etiquetas asociadas a cada producto, ordenados por ID
+            $sql = "
+               SELECT
                     productos.id,
                     productos.nombre,
                     productos.descripcion,
-                    categorias.nombre AS categoria,  -- Alias para mostrar nombre legible
+                    categorias.nombre AS categoria,
                     productos.stock,
-                    productos.precio
+                    productos.precio,
+                    (
+                        SELECT GROUP_CONCAT(DISTINCT etiquetas.nombre ORDER BY etiquetas.nombre SEPARATOR ', ')
+                        FROM productos_etiquetas
+                        INNER JOIN etiquetas
+                            ON productos_etiquetas.etiqueta_id = etiquetas.id
+                        WHERE productos_etiquetas.producto_id = productos.id
+                    ) AS etiquetas
                 FROM productos
                 INNER JOIN categorias
                     ON productos.categoria_id = categorias.id
-                ORDER BY productos.id
-            ';
+                ORDER BY productos.id ASC
+            ";
 
-            // query() ejecuta directamente (sin parámetros) y devuelve mysqli_result
+            // Cambia el modo de fetch por defecto a objetos anónimos (stdClass).
+            // Debe hacerse ANTES de query(): el PDOStatement hereda el modo en el momento de crearse
+            $this->conexion->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_OBJ);
+
+            // Ejecuta la consulta directa y devuelve el objeto PDOStatement
             return $this->conexion->query($sql);
 
-        } catch (mysqli_sql_exception $e) {
-            throw new Exception(
+        } catch (PDOException $e) {
+
+            // Relanza una excepción descriptiva si falla la consulta
+            throw new RuntimeException(
                 'Error al obtener los productos: ' . $e->getMessage(),
                 (int) $e->getCode(),
                 $e
@@ -71,27 +62,27 @@ class ProductoModel
         }
     }
 
-    /**
-     * Obtiene todas las categorías para poblar el <select> del formulario.
-     * 
-     * Consulta simple sin parámetros, ordenada alfabéticamente por nombre.
-     * Devuelve array asociativo listo para usar en foreach de la vista.
-     * 
-     * @return array Array de arrays: [ ['id' => 1, 'categoria' => 'Informática'], ... ]
-     * @throws Exception Si hay error en la consulta SQL
-     */
     public function obtenerCategorias(): array
     {
         try {
+
+            // Consulta SQL para obtener todas las categorías ordenadas por nombre
             $sql = "SELECT id, nombre as categoria FROM categorias ORDER BY nombre ASC";
 
-            // Sin parámetros -> query() directo (no prepare)
-            $resultado = $this->conexion->query($sql);
-
-            // fetch_all(MYSQLI_ASSOC) devuelve TODAS las filas como array asociativo
-            return $resultado->fetch_all(MYSQLI_ASSOC);
             
-        } catch (mysqli_sql_exception $e) {
+            // Establecer tipo fectch para obtener un array asociativo con id => categoria
+            $this->conexion->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_KEY_PAIR);
+
+            // Ejecuta la consulta directa al no requerir parámetros de entrada
+            $resultado = $this->conexion->query($sql);
+            
+
+            // Con FETCH_KEY_PAIR, fetchAll() devuelve [id => categoria, ...]
+            return $resultado->fetchAll();
+
+        } catch (PDOException $e) {
+
+            // Relanza una excepción descriptiva si falla la consulta de categorías
             throw new Exception(
                 'Error al obtener las categorias: ' . $e->getMessage(),
                 (int) $e->getCode(),
@@ -100,223 +91,350 @@ class ProductoModel
         }
     }
 
-    // ============================================================
-    // MÉTODOS CRUD - CREATE
-    // ============================================================
-
-    /**
-     * Inserta un nuevo producto en la base de datos.
-     * 
-     * Usa sentencia preparada (prepare/bind_param/execute) para seguridad.
-     * El ID se pasa como NULL (auto_increment en BD).
-     * Tipos de bind_param: s=string, d=double/float, i=integer
-     * Orden: nombre(s), descripcion(s), precio(d), stock(i), categoria_id(i) -> 'ssdii'
-     * 
-     * @param Producto $producto Objeto con datos del nuevo producto (id debe ser null)
-     * @return bool True si se insertó correctamente
-     * @throws Exception Si hay error en la inserción
-     */
-    public function createProducto(Producto $producto): bool
+    public function obtenerEtiquetas(): array
     {
         try {
-            $prepare_sql = '
-                INSERT INTO productos (
-                    id,
-                    nombre,
-                    descripcion,
-                    precio,
-                    stock,
-                    categoria_id
-                ) VALUES (null, ?, ?, ?, ?, ?)
-            ';
 
-            // Preparar sentencia: devuelve objeto mysqli_stmt
-            $stmt = $this->conexion->prepare($prepare_sql);
+            // Consulta SQL para obtener todas las etiquetas ordenadas por nombre
+            $sql = "SELECT id, nombre as etiqueta FROM etiquetas ORDER BY nombre ASC";
 
-            // Vincular parámetros: 'ssdii' = string, string, double, int, int
-            $stmt->bind_param(
-                'ssdii',
-                $producto->nombre,
-                $producto->descripcion,
-                $producto->precio,
-                $producto->stock,
-                $producto->categoria_id    
-            );
+            // Modo de fetch KEY_PAIR (id => etiqueta); se fija antes de query() para que el
+            // PDOStatement lo herede (si se fija después, no afecta a la sentencia ya creada)
+            $this->conexion->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_KEY_PAIR);
 
-            // Ejecutar la inserción
-            return $stmt->execute();
+            // Ejecuta la consulta directa al no requerir parámetros de entrada
+            $resultado = $this->conexion->query($sql);
 
-        } catch (mysqli_sql_exception $e) {
+            // Devuelve [id => etiqueta, ...]
+            return $resultado->fetchAll();
+
+        } catch (PDOException $e) {
+
+            // Relanza una excepción descriptiva si falla la consulta de etiquetas
             throw new Exception(
-                'Error al añadir nuevo producto: ' . $e->getMessage(),
-                (int) $e->getCode(),
-                $e
-            );
-        } 
-    }
-
-    // ============================================================
-    // MÉTODOS CRUD - READ (uno solo)
-    // ============================================================
-
-    /**
-     * Obtiene un producto por su ID (para editar o mostrar detalles).
-     * 
-     * Usa prepared statement con parámetro 'i' (integer) para el ID.
-     * fetch_object('Producto') mapea directamente la fila a un objeto
-     * de la clase Producto (requiere que los nombres de columnas coincidan
-     * con las propiedades de la clase).
-     * 
-     * @param int $id ID del producto a buscar
-     * @return Producto|null Objeto Producto con datos, o null si no existe
-     * @throws Exception Si hay error en la consulta SQL
-     */
-    public function readProducto(int $id): ?Producto
-    {
-        try {
-            $prepare_sql = '
-                SELECT id, nombre, descripcion, precio, stock, categoria_id 
-                FROM productos WHERE id = ? LIMIT 1;
-            ';
-
-            $stmt = $this->conexion->prepare($prepare_sql);
-
-            // Vincular ID como entero ('i')
-            $stmt->bind_param('i', $id);   
-
-            $stmt->execute();
-
-            // Mapear fila a objeto Producto (clase debe existir y coincidir columnas)
-            return $stmt->get_result()->fetch_object('Producto');
-
-        } catch (mysqli_sql_exception $e) {
-            throw new Exception(
-                'Error al leer el producto: ' . $e->getMessage(),
-                (int) $e->getCode(),
-                $e
-            );
-        } 
-    }
-
-    // ============================================================
-    // MÉTODOS CRUD - UPDATE
-    // ============================================================
-
-    /**
-     * Actualiza los datos de un producto existente.
-     * 
-     * Prepared statement con 6 parámetros: 5 datos + 1 ID en WHERE.
-     * Tipos: 'ssdiii' = string, string, double, int, int, int
-     * IMPORTANTE: El WHERE usa el $id pasado como parámetro (no $producto->id)
-     * para evitar cambios de ID accidental.
-     * 
-     * @param Producto $producto Objeto con nuevos datos
-     * @param int      $id       ID del producto a actualizar (clave WHERE)
-     * @return bool True si se actualizó correctamente
-     * @throws Exception Si hay error en la actualización
-     */
-    public function updateProducto(Producto $producto, int $id): bool
-    {
-        try {
-            $prepare_sql = '
-                UPDATE productos SET
-                    nombre = ?,
-                    descripcion = ?,
-                    precio = ?,
-                    stock = ?,
-                    categoria_id = ?
-                WHERE id = ?
-            ';
-
-            $stmt = $this->conexion->prepare($prepare_sql);
-
-            // Vincular: 5 campos del producto + ID en WHERE
-            $stmt->bind_param('ssdiii',
-                $producto->nombre,
-                $producto->descripcion,
-                $producto->precio,
-                $producto->stock,
-                $producto->categoria_id,
-                $id
-            );
-
-            return $stmt->execute();
-
-        } catch (mysqli_sql_exception $e) {
-            throw new Exception(
-                'Error al actualizar el producto: ' . $e->getMessage(),
-                (int) $e->getCode(),
-                $e
-            );
-        } 
-    }
-
-    // ============================================================
-    // MÉTODOS CRUD - DELETE
-    // ============================================================
-
-    /**
-     * Elimina un producto por su ID.
-     * 
-     * Prepared statement simple con 1 parámetro entero.
-     * LIMIT 1 por seguridad (evita borrado masivo si hay duplicados).
-     * 
-     * @param int $id ID del producto a eliminar
-     * @return bool True si se eliminó correctamente
-     * @throws Exception Si hay error en la eliminación (ej: FK constraint)
-     */
-    public function deleteProducto(int $id): bool
-    {
-        try {
-            $prepare_sql = 'DELETE FROM productos WHERE id = ? LIMIT 1';
-
-            $stmt = $this->conexion->prepare($prepare_sql);
-
-            $stmt->bind_param('i', $id);
-
-            return $stmt->execute();
-
-        } catch (mysqli_sql_exception $e) {
-            throw new Exception(
-                'Error al eliminar el producto: ' . $e->getMessage(),
+                'Error al obtener las etiquetas: ' . $e->getMessage(),
                 (int) $e->getCode(),
                 $e
             );
         }
     }
 
-    // ============================================================
-    // MÉTODOS ADICIONALES: ORDENACIÓN Y FILTRADO
-    // ============================================================
+    public function createProducto(Producto $producto, array $etiquetas):bool
+    {
 
-    /**
-     * Obtiene productos ordenados por una columna específica.
-     * 
-     * El criterio es un número (1-6) que corresponde a la posición
-     * de la columna en el SELECT (ORDER BY posición).
-     * Valida que el criterio esté en rango 1-6, por defecto usa 1 (ID).
-     * 
-     * ADVERTENCIA: Usa ORDER BY $criterio directamente en SQL (no es parámetro
-     * preparable). La validación previa (1-6) mitiga inyección SQL.
-     * 
-     * @param int $criterio Número de columna (1=Id, 2=Nombre, 3=Descripción, 4=Categoría, 5=Stock, 6=Precio)
-     * @return mysqli_result Productos ordenados
-     * @throws Exception Si hay error en la consulta
-     */
-    public function orderProductos(int $criterio): mysqli_result
+        try {
+
+            // Desactiva el autocommit: los cambios no son definitivos hasta llamar a commit()
+            $this->conexion->beginTransaction();
+
+            // Plantilla SQL parametrizada para insertar un nuevo producto
+            $prepare_sql = '
+            INSERT INTO productos (
+                nombre,
+                descripcion,
+                precio,
+                stock,
+                categoria_id
+            ) VALUES ( 
+                :nombre, 
+                :descripcion, 
+                :precio, 
+                :stock, 
+                :categoria_id
+            )
+        ';
+        
+        // Prepara la sentencia SQL y obtiene el objeto PDOStatement
+        $stmt = $this->conexion->prepare($prepare_sql);
+
+        // Vincula con bindValue() el VALOR actual de cada dato al marcador con nombre (:nombre...).
+        // El tercer argumento indica el tipo PDO. El precio se envía como PARAM_STR porque PDO
+        // no tiene tipo decimal y así se evitan errores de redondeo de float en columnas DECIMAL.
+        $stmt->bindValue(':nombre', $producto->nombre, PDO::PARAM_STR);
+        $stmt->bindValue(':descripcion', $producto->descripcion, PDO::PARAM_STR);
+        $stmt->bindValue(':precio', $producto->precio, PDO::PARAM_STR);
+        $stmt->bindValue(':stock', $producto->stock, PDO::PARAM_INT);
+        $stmt->bindValue(':categoria_id', $producto->categoria_id, PDO::PARAM_INT);
+
+        // Ejecuta la sentencia preparada
+        $stmt->execute();
+
+        // Obtiene el ID autogenerado del producto recién insertado (necesario para la tabla intermedia).
+        // Es válido dentro de la transacción aunque todavía no se haya hecho commit.
+        $producto_id = (int) $this->conexion->lastInsertId();
+
+        // Inserta las etiquetas asociadas al producto en la tabla intermedia productos_etiquetas
+        $insert_etiqueta_sql = '
+            INSERT INTO productos_etiquetas (producto_id, etiqueta_id)
+            VALUES (:producto_id, :etiqueta_id)
+        ';
+        $stmt_etiqueta = $this->conexion->prepare($insert_etiqueta_sql);
+        
+        // Aquí se usa bindParam() (vincula por REFERENCIA a la variable, no a su valor):
+        // la sentencia se prepara una vez y se ejecuta varias veces cambiando solo la variable
+        $stmt_etiqueta->bindParam(':producto_id', $producto_id, PDO::PARAM_INT);
+        $etiqueta_id_param = 0;
+        $stmt_etiqueta->bindParam(':etiqueta_id', $etiqueta_id_param, PDO::PARAM_INT);
+
+        // Una ejecución (una fila en productos_etiquetas) por cada etiqueta seleccionada
+        foreach ($etiquetas as $etiqueta_id) {
+            $etiqueta_id_param = (int) $etiqueta_id;
+            $stmt_etiqueta->execute();
+        }
+
+        // Confirma la transacción: producto y etiquetas se hacen permanentes a la vez
+        $this->conexion->commit();
+
+        return true;
+
+        } catch (PDOException $e) {
+            // PDOException la lanza PDO (ERRMODE_EXCEPTION) ante cualquier fallo SQL.
+            // Revierte la transacción: se descarta el producto y las etiquetas ya insertadas.
+            // Se comprueba inTransaction() porque rollBack() sin transacción activa lanza otra excepción
+            if ($this->conexion->inTransaction()) {
+                $this->conexion->rollBack();
+            }
+            
+            // Relanza una excepción descriptiva si falla la inserción
+            throw new RuntimeException(
+                'Error al añadir nuevo producto: ' . $e->getMessage(),
+                (int) $e->getCode(),
+                $e
+            );
+        }
+    }
+
+    public function readProducto(int $id): ?Producto
     {
         try {
-            // Validar rango permitido (1-6)
-            if ($criterio < 1 || $criterio > 6) {
-                $criterio = 1; // Por defecto ordenar por ID
+
+            // Consulta preparada con marcador con nombre: el id viene de la URL (dato externo)
+            $prepare_sql = '
+                SELECT id, nombre, descripcion, precio, stock, categoria_id
+                FROM productos
+                WHERE id = :id
+                LIMIT 1
+            ';
+
+            // Prepara la sentencia, vincula el id como entero y la ejecuta
+            $stmt = $this->conexion->prepare($prepare_sql);
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmt->execute();
+
+            // Cada fila se convierte directamente en un objeto de la clase Producto
+            $stmt->setFetchMode(PDO::FETCH_CLASS, 'Producto');
+            $producto = $stmt->fetch();
+
+            // fetch() devuelve false si no hay ninguna fila: se traduce a null
+            return $producto === false ? null : $producto;
+
+        } catch (PDOException $e) {
+
+            // Relanza una excepción descriptiva si falla la consulta
+            throw new RuntimeException(
+                'Error al leer el producto: ' . $e->getMessage(),
+                (int) $e->getCode(),
+                $e
+            );
+        }
+    }
+
+    public function obtenerEtiquetasProducto(int $id): array
+    {
+        try {
+
+            // Consulta preparada: sólo interesa la columna etiqueta_id
+            $prepare_sql = '
+                SELECT etiqueta_id
+                FROM productos_etiquetas
+                WHERE producto_id = :id
+            ';
+
+            $stmt = $this->conexion->prepare($prepare_sql);
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmt->execute();
+
+            // FETCH_COLUMN devuelve un array plano con los valores de la primera columna
+            return $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+        } catch (PDOException $e) {
+
+            // Relanza una excepción descriptiva si falla la consulta
+            throw new RuntimeException(
+                'Error al obtener las etiquetas del producto: ' . $e->getMessage(),
+                (int) $e->getCode(),
+                $e
+            );
+        }
+    }
+
+    public function updateProducto(Producto $producto, int $id, array $etiquetas): bool
+    {
+        try {
+
+            // Desactiva el autocommit: los cambios no son definitivos hasta llamar a commit()
+            $this->conexion->beginTransaction();
+
+            // Actualiza los datos del producto. update_up se pone a mano porque la columna
+            // no tiene ON UPDATE CURRENT_TIMESTAMP
+            $update_sql = '
+                UPDATE productos SET
+                    nombre = :nombre,
+                    descripcion = :descripcion,
+                    precio = :precio,
+                    stock = :stock,
+                    categoria_id = :categoria_id,
+                    update_up = CURRENT_TIMESTAMP
+                WHERE id = :id
+            ';
+
+            $stmt = $this->conexion->prepare($update_sql);
+            $stmt->bindValue(':nombre', $producto->nombre, PDO::PARAM_STR);
+            $stmt->bindValue(':descripcion', $producto->descripcion, PDO::PARAM_STR);
+            $stmt->bindValue(':precio', $producto->precio, PDO::PARAM_STR);
+            $stmt->bindValue(':stock', $producto->stock, PDO::PARAM_INT);
+            $stmt->bindValue(':categoria_id', $producto->categoria_id, PDO::PARAM_INT);
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmt->execute();
+
+            // Borra las etiquetas anteriores del producto
+            $stmt_delete = $this->conexion->prepare('DELETE FROM productos_etiquetas WHERE producto_id = :id');
+            $stmt_delete->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmt_delete->execute();
+
+            // Inserta las etiquetas recibidas en la tabla intermedia productos_etiquetas
+            $insert_etiqueta_sql = '
+                INSERT INTO productos_etiquetas (producto_id, etiqueta_id)
+                VALUES (:producto_id, :etiqueta_id)
+            ';
+            $stmt_etiqueta = $this->conexion->prepare($insert_etiqueta_sql);
+
+            // bindParam() vincula por REFERENCIA: se prepara una vez y se ejecuta N veces
+            // cambiando sólo la variable $etiqueta_id_param
+            $stmt_etiqueta->bindParam(':producto_id', $id, PDO::PARAM_INT);
+            $etiqueta_id_param = 0;
+            $stmt_etiqueta->bindParam(':etiqueta_id', $etiqueta_id_param, PDO::PARAM_INT);
+
+            // Una ejecución (una fila en productos_etiquetas) por cada etiqueta seleccionada
+            foreach ($etiquetas as $etiqueta_id) {
+                $etiqueta_id_param = (int) $etiqueta_id;
+                $stmt_etiqueta->execute();
             }
 
+            // Confirma la transacción: producto y etiquetas se hacen permanentes a la vez
+            $this->conexion->commit();
+
+            return true;
+
+        } catch (PDOException $e) {
+
+            // Revierte la transacción: se descarta cualquier cambio realizado.
+            // Se comprueba inTransaction() porque rollBack() sin transacción activa lanza otra excepción
+            if ($this->conexion->inTransaction()) {
+                $this->conexion->rollBack();
+            }
+
+            // Relanza una excepción descriptiva si falla la actualización
+            throw new RuntimeException(
+                'Error al actualizar el producto: ' . $e->getMessage(),
+                (int) $e->getCode(),
+                $e
+            );
+        }
+    }
+
+    public function showProducto(int $id): ?object
+    {
+        try {
+
+            // Misma consulta que obtenerProductos() pero filtrada por id con un marcador
             $sql = "
                 SELECT
                     productos.id,
                     productos.nombre,
                     productos.descripcion,
                     categorias.nombre AS categoria,
+                    productos.stock,
+                    productos.precio,
+                    (
+                        SELECT GROUP_CONCAT(DISTINCT etiquetas.nombre ORDER BY etiquetas.nombre SEPARATOR ', ')
+                        FROM productos_etiquetas
+                        INNER JOIN etiquetas
+                            ON productos_etiquetas.etiqueta_id = etiquetas.id
+                        WHERE productos_etiquetas.producto_id = productos.id
+                    ) AS etiquetas
+                FROM productos
+                INNER JOIN categorias
+                    ON productos.categoria_id = categorias.id
+                WHERE productos.id = :id
+            ";
+
+            $stmt = $this->conexion->prepare($sql);
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmt->execute();
+
+            // Lee la fila como objeto stdClass; fetch() devuelve false si no existe y se traduce a null
+            $producto = $stmt->fetch(PDO::FETCH_OBJ);
+
+            return $producto === false ? null : $producto;
+
+        } catch (PDOException $e) {
+
+            // Relanza una excepción descriptiva si falla la consulta
+            throw new RuntimeException(
+                'Error al mostrar el producto: ' . $e->getMessage(),
+                (int) $e->getCode(),
+                $e
+            );
+        }
+    }
+
+    public function deleteProducto(int $id): bool
+    {
+        try {
+
+            $stmt = $this->conexion->prepare('DELETE FROM productos WHERE id = :id LIMIT 1');
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmt->execute();
+
+            // rowCount() indica cuántas filas se han borrado realmente
+            return $stmt->rowCount() > 0;
+
+        } catch (PDOException $e) {
+
+            // Relanza una excepción descriptiva si falla el borrado
+            throw new RuntimeException(
+                'Error al eliminar el producto (puede estar asociado a algún pedido): ' . $e->getMessage(),
+                (int) $e->getCode(),
+                $e
+            );
+        }
+    }
+
+    public function orderProductos(int $criterio): PDOStatement
+    {
+        try {
+
+            // Si el criterio está fuera de rango se ordena por id
+            if ($criterio < 1 || $criterio > 7) {
+                $criterio = 1;
+            }
+
+            // Misma consulta que obtenerProductos() pero con etiquetas en 5.ª posición,
+            // para que el número de columna del ORDER BY coincida con el del menú Ordenar
+            $sql = "
+                SELECT
+                    productos.id,
+                    productos.nombre,
+                    productos.descripcion,
+                    categorias.nombre AS categoria,
+                    (
+                        SELECT GROUP_CONCAT(DISTINCT etiquetas.nombre ORDER BY etiquetas.nombre SEPARATOR ', ')
+                        FROM productos_etiquetas
+                        INNER JOIN etiquetas
+                            ON productos_etiquetas.etiqueta_id = etiquetas.id
+                        WHERE productos_etiquetas.producto_id = productos.id
+                    ) AS etiquetas,
                     productos.stock,
                     productos.precio
                 FROM productos
@@ -325,10 +443,15 @@ class ProductoModel
                 ORDER BY $criterio ASC
             ";
 
+            // Fija FETCH_OBJ ANTES de query(): el PDOStatement hereda el modo al crearse
+            $this->conexion->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_OBJ);
+
             return $this->conexion->query($sql);
 
-        } catch (mysqli_sql_exception $e) {
-            throw new Exception(
+        } catch (PDOException $e) {
+
+            // Relanza una excepción descriptiva si falla la consulta
+            throw new RuntimeException(
                 'Error al ordenar los productos: ' . $e->getMessage(),
                 (int) $e->getCode(),
                 $e
@@ -336,55 +459,50 @@ class ProductoModel
         }
     }
 
-    /**
-     * Busca productos que contengan la expresión en cualquiera de sus campos.
-     * 
-     * Usa CONCAT_WS para concatenar todos los campos buscables con separador
-     * y luego aplica LIKE con comodines %expresion%.
-     * Prepared statement para el parámetro de búsqueda (seguro).
-     * 
-     * @param string $expresion Texto a buscar (puede estar vacío = todos)
-     * @return mysqli_result Productos que coinciden
-     * @throws Exception Si hay error en la consulta
-     */
-    public function filterProductos(string $expresion): mysqli_result
+    public function filterProductos(string $expresion): PDOStatement
     {
         try {
+
             $sql = "
-                SELECT
-                    productos.id,
-                    productos.nombre,
-                    productos.descripcion,
-                    categorias.nombre AS categoria,
-                    productos.stock,
-                    productos.precio
-                FROM productos
-                INNER JOIN categorias
-                    ON productos.categoria_id = categorias.id
-                WHERE CONCAT_WS(
-                    ' ',
-                    productos.id,
-                    productos.nombre,
-                    productos.descripcion,
-                    categorias.nombre,
-                    productos.stock,
-                    productos.precio
-                ) LIKE ?
-                ORDER BY productos.id ASC
+                SELECT * FROM (
+                    SELECT
+                        productos.id,
+                        productos.nombre,
+                        productos.descripcion,
+                        categorias.nombre AS categoria,
+                        (
+                            SELECT GROUP_CONCAT(DISTINCT etiquetas.nombre ORDER BY etiquetas.nombre SEPARATOR ', ')
+                            FROM productos_etiquetas
+                            INNER JOIN etiquetas
+                                ON productos_etiquetas.etiqueta_id = etiquetas.id
+                            WHERE productos_etiquetas.producto_id = productos.id
+                        ) AS etiquetas,
+                        productos.stock,
+                        productos.precio
+                    FROM productos
+                    INNER JOIN categorias
+                        ON productos.categoria_id = categorias.id
+                ) AS listado
+                WHERE CONCAT_WS(' ', id, nombre, descripcion, categoria, etiquetas, stock, precio) LIKE :expresion
+                ORDER BY id ASC
             ";
 
             $stmt = $this->conexion->prepare($sql);
 
-            // Agregar comodines % al inicio y final para búsqueda parcial
-            $expresion = '%' . $expresion . '%';
-            $stmt->bind_param('s', $expresion);
+            // Los comodines % se añaden al valor vinculado, nunca dentro de la SQL
+            $stmt->bindValue(':expresion', '%' . $expresion . '%', PDO::PARAM_STR);
+
+            // Las filas se leerán como objetos stdClass, como en el resto de listados
+            $stmt->setFetchMode(PDO::FETCH_OBJ);
 
             $stmt->execute();
 
-            return $stmt->get_result();
+            return $stmt;
 
-        } catch (mysqli_sql_exception $e) {
-            throw new Exception(
+        } catch (PDOException $e) {
+
+            // Relanza una excepción descriptiva si falla la consulta
+            throw new RuntimeException(
                 'Error al filtrar los productos: ' . $e->getMessage(),
                 (int) $e->getCode(),
                 $e

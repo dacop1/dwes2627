@@ -2,44 +2,49 @@
 <html lang="es">
 
 <head>
+    <!-- Incluye metadatos y hojas de estilo de Bootstrap -->
     <?php require_once __DIR__ . '/layouts/head.layout.php'; ?>
-    <title>Editar Producto - DWES Tema 5</title>
+    <title>Proyecto 5.2 - Productos - clase PDO</title>
 </head>
 
 <body>
     <div class="container mt-3">
 
+        <!-- Incluye la cabecera de la aplicación -->
         <?php require_once __DIR__ . '/partials/header.partial.php'; ?>
 
         <main>
             <div class="content">
                 <legend>Formulario Edición de Producto</legend>
 
-                <!-- 
-                    Formulario POST a update.php?id=X (ID en query string)
-                    Recibe $producto (objeto con datos actuales) y $categorias (array para select)
-                    NOTA: Los inputs stock y precio NO tienen value="<?= ... ?>" -> bug: no muestran valor actual
-                -->
+                <!-- Formulario que envía los datos modificados por POST a update.php, con el id del producto en la URL -->
                 <form action="update.php?id=<?= $id ?>" method="post">
-                    <!-- Nombre -->
+                    <!-- Campo: Nombre del producto -->
                     <div class="mb-3">
                         <label for="nombre" class="form-label">Nombre:</label>
-                        <input type="text" class="form-control" id="nombre" name="nombre" value="<?= htmlspecialchars($producto->nombre) ?>" required>
+                        <input type="text" class="form-control" id="nombre" name="nombre" value="<?= htmlspecialchars((string) $producto->nombre, ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
-
-                    <!-- Descripción: BUG - type="date" debería ser type="text" -->
+                    <!-- Campo: Descripción del producto -->
                     <div class="mb-3">
                         <label for="descripcion" class="form-label">Descripción:</label>
-                        <input type="text" class="form-control" id="descripcion" name="descripcion" value="<?= htmlspecialchars($producto->descripcion) ?>" required>
+                        <input type="text" class="form-control" id="descripcion" name="descripcion" value="<?= htmlspecialchars((string) $producto->descripcion, ENT_QUOTES, 'UTF-8') ?>" required>
                     </div>
-
-                    <!-- Categoría: Combobox personalizado (Bootstrap 6) -->
-                    <!-- Genera dinámicamente opciones desde $categorias -->
+                    <!-- Campo: Unidades en stock (entero >= 0) -->
+                    <div class="mb-3">
+                        <label for="stock" class="form-label">Stock:</label>
+                        <input type="number" min="0" step="1" class="form-control" id="stock" name="stock" value="<?= $producto->stock ?>" required>
+                    </div>
+                    <!-- Campo: Precio con dos decimales (>= 0) -->
+                    <div class="mb-3">
+                        <label for="precio" class="form-label">Precio:</label>
+                        <input type="number" min="0" step="0.01" class="form-control" id="precio" name="precio" value="<?= $producto->precio ?>" required>
+                    </div>
+                    <!-- Selector desplegable dinámico de categorías a partir del array $categorias -->
                     <div class="mb-3">
                         <label for="categoria" class="form-label">Categoría:</label>
                         <button class="form-control combobox-toggle" type="button"
                             data-bs-toggle="combobox"
-                            data-bs-name="categoria_id"  <!-- IMPORTANTE: name debe coincidir con BD -->
+                            data-bs-name="categoria_id"
                             data-bs-placeholder="Seleccione Categoría …">
                             <span class="combobox-value">Seleccione Categoría ...</span>
                             <svg class="combobox-caret" width="10" height="16" viewBox="0 0 10 16" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -47,31 +52,31 @@
                             </svg>
                         </button>
                         <div class="menu">
-                            <?php foreach ($categorias as $categoria) : ?>
-                                <!-- selected si coincide con categoría actual del producto -->
-                                <button class="menu-item <?= ($producto->categoria_id == $categoria['id']) ? 'selected' : '' ?>" 
-                                        type="button" data-bs-value="<?= $categoria['id'] ?>">
-                                    <?= htmlspecialchars($categoria['categoria']) ?>
-                                </button>
+                            <!-- Genera un elemento de menú por cada categoría y marca como seleccionada la del producto -->
+                            <?php foreach ($categorias as $id => $categoria) : ?>
+                                <button class="menu-item <?= ($producto->categoria_id == $id) ? 'selected' : '' ?>" type="button"
+                                    data-bs-value="<?= $id ?>"
+                                    <?= ($producto->categoria_id == $id) ? 'aria-selected="true"' : '' ?>><?= $categoria ?></button>
                             <?php endforeach; ?>
                         </div>
-                        <!-- Input hidden para enviar el valor seleccionado (combobox no envía por defecto) -->
-                        <input type="hidden" name="categoria_id" id="categoria_id">
                     </div>
-
-                    <!-- Stock: BUG - falta value="<?= $producto->stock ?>" -->
+                    <!-- Listado de checkboxes dinámico de etiquetas a partir del array $etiquetas -->
                     <div class="mb-3">
-                        <label for="stock" class="form-label">Stock:</label>
-                        <input type="number" min="0" step="1" class="form-control" id="stock" name="stock" value="<?= $producto->stock ?>" required>
-                    </div>     
-
-                    <!-- Precio: BUG - falta value="<?= $producto->precio ?>" -->
-                    <div class="mb-3">
-                        <label for="precio" class="form-label">Precio:</label>
-                        <input type="number" min="0" step="0.01" class="form-control" id="precio" name="precio" value="<?= $producto->precio ?>" required>
+                        <label class="form-label">Etiquetas:</label>
+                        <div class="checkbox-group">
+                            <!-- Genera un checkbox por cada etiqueta y marca (checked) las que ya tiene el producto -->
+                            <?php foreach ($etiquetas as $id => $etiqueta) : ?>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="etiquetas[]" value="<?= $id ?>" id="etiqueta_<?= $id ?>"
+                                        <?= in_array($id, $etiquetasProducto) ? 'checked' : '' ?>>
+                                    <label class="form-check-label" for="etiqueta_<?= $id ?>"><?= $etiqueta ?></label>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
                     </div>
 
                     <br>
+                    <!-- Botones de acción del formulario -->
                     <div class="btn-group" role="group">
                         <a class="btn-solid theme-danger" href="index.php" role="button">Cancelar</a>
                         <button type="submit" class="btn-solid theme-primary">Actualizar Producto</button>
@@ -80,6 +85,7 @@
             </div>
         </main>
 
+        <!-- Incluye el pie de página y el script JS de Bootstrap -->
         <?php require_once __DIR__ . '/partials/footer.partial.php'; ?>
         <?php require_once __DIR__ . '/layouts/js_bootstrap.php'; ?>
     </div>

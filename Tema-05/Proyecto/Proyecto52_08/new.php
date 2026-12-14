@@ -1,36 +1,48 @@
 <?php
 
-/**
- * Controlador: new.php
- * 
- * Muestra el formulario en blanco para crear un nuevo producto (GET).
- * Flujo:
- * 1. Carga dependencias
- * 2. Conecta a BD y obtiene lista de categorías (para el <select>)
- * 3. Crea objeto Producto vacío (valores null)
- * 4. Renderiza vista new.view.php con $categorias y $producto
- */
+/*
+    Controlador: new.php
+    Descripción: Obtiene las categorías disponibles y muestra el formulario para crear un producto
+*/
 
+// Activa el tipado estricto
 declare(strict_types=1);
 
-// --- CARGA DE DEPENDENCIAS ---
+// Incluye la configuración de la base de datos
 require_once 'config/configDB.php';
+// Incluye la clase de conexión a la base de datos
 require_once 'class/Conexion.php';
+// Incluye la entidad Producto
 require_once 'class/Producto.php';
+// Incluye el modelo de acceso a datos de productos
 require_once 'models/ProductoModel.php';
 
-// --- CONEXIÓN Y MODELO ---
-$db = new Conexion();
-$productoModel = new ProductoModel($db->getConexion());
+try {
+    // Instancia la clase Conexion y abre la conexión con MySQL
+    $db = new Conexion();
 
-// --- OBTENER CATEGORÍAS PARA EL SELECT ---
-// Necesario para poblar dinámicamente el <select> de categoría en el formulario
-$categorias = $productoModel->obtenerCategorias();
+    // Instancia el modelo inyectándole el objeto PDO de la conexión
+    $productoModel = new ProductoModel($db->getConexion());
 
-// --- CREAR OBJETO PRODUCTO VACÍO ---
-// Todos los campos a null -> formulario limpio sin valores previos
-$producto = new Producto();
+    // Obtiene el array asociativo de categorías para generar el desplegable del formulario
+    $categorias = $productoModel->obtenerCategorias();
 
-// --- RENDERIZAR VISTA FORMULARIO ---
-// La vista usa $categorias (array) para el <select> y $producto (objeto) para values
-require_once __DIR__ . '/views/new.view.php';
+    // Obtiene el array asociativo de etiquetas para generar el listado de checkboxes del formulario
+    $etiquetas = $productoModel->obtenerEtiquetas();
+
+    // Instancia un objeto Producto vacío (con sus propiedades a null)
+    $producto = new Producto();
+
+    // Carga la vista con el formulario de alta de producto
+    require_once __DIR__ . '/views/new.view.php';
+
+} catch (Exception $e) {
+    // Si ocurre un error en la conexión o en el modelo, desvía a la vista de error
+    require_once __DIR__ . '/views/error.view.php';
+
+} finally {
+    // Cierra la conexión solo si llegó a establecerse correctamente
+    if (isset($db)) {
+        $db = null;
+    }
+}

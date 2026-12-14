@@ -1,11 +1,8 @@
-<!-- ===== PARTIAL ERROR: Muestra mensaje de error si existe variable $error ===== -->
-<!-- Incluido en index.view.php (y otras) tras header -->
-<!-- Bootstrap Alert: danger (rojo), dismissible (cerrable), fade/show (animación) -->
-
+<!-- Muestra una alerta de error si existe la variable $error y luego la elimina -->
 <?php if (isset($error)): ?>
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <strong>ERROR: </strong> <?= htmlspecialchars($error); ?>
-        <!-- Botón cerrar (requiere JS Bootstrap) -->
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
+        <div class="alert theme-danger my-4" role="alert">
+                <p><?= $error; ?></p>
+                <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        <?php unset($error); ?>
 <?php endif; ?>
